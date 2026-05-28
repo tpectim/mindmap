@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>簡易心智圖編輯器 (類似 GitMind)</title>
+    
+    <link type="text/css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jsmind@0.5.5/style/jsmind.css" />
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f5f7;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* 頂部工具列樣式 */
+        .toolbar {
+            background-color: #ffffff;
+            padding: 15px 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+
+        .toolbar button {
+            padding: 8px 15px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+
+        .toolbar button:hover {
+            background-color: #45a049;
+        }
+
+        .toolbar button.danger {
+            background-color: #f44336;
+        }
+
+        .toolbar button.danger:hover {
+            background-color: #da190b;
+        }
+
+        /* 心智圖容器 */
+        #jsmind_container {
+            flex-grow: 1;
+            width: 100%;
+            background-color: #f4f5f7;
+        }
+        
+        /* 自訂節點樣式 */
+        jmnode {
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="toolbar">
+        <button onclick="addNode()">➕ 新增子節點</button>
+        <button onclick="addBrotherNode()">➕ 新增同層節點</button>
+        <button class="danger" onclick="removeNode()">🗑️ 刪除選取節點</button>
+        <button onclick="getMapData()" style="margin-left: auto; background-color: #2196F3;">💾 匯出資料 (Console)</button>
+    </div>
+
+    <div id="jsmind_container"></div>
+
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/jsmind@0.5.5/js/jsmind.js"></script>
+    <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/jsmind@0.5.5/js/jsmind.draggable.js"></script>
+
+    <script>
+        let jm = null;
+
+        // 1. 初始化心智圖資料
+        const mindMapData = {
+            "meta": {
+                "name": "我的心智圖",
+                "author": "User",
+                "version": "1.0"
+            },
+            "format": "node_tree",
+            "data": {
+                "id": "root",
+                "topic": "中心主題",
+                "children": [
+                    {
+                        "id": "node1",
+                        "topic": "分支 1",
+                        "direction": "right",
+                        "children": [
+                            { "id": "node1-1", "topic": "子節點 A" },
+                            { "id": "node1-2", "topic": "子節點 B" }
+                        ]
+                    },
+                    {
+                        "id": "node2",
+                        "topic": "分支 2",
+                        "direction": "left"
+                    }
+                ]
+            }
+        };
+
+        // 2. 設定與初始化
+        const options = {
+            container: 'jsmind_container', // 容器的 ID
+            editable: true,                // 允許編輯 (雙擊節點即可編輯)
+            theme: 'primary',              // 主題顏色 (primary, warning, danger, success, info, greensea...)
+            view: {
+                engine: 'canvas',          // 畫線引擎，使用 canvas
+                hmargin: 100,              // 畫布的水平邊距
+                vmargin: 50,               // 畫布的垂直邊距
+                line_width: 2,             // 線條粗細
+                line_color: '#a0a0a0'      // 線條顏色
+            },
+            shortcut: {
+                enable: true,              // 啟用快捷鍵 (Insert: 新增, Delete: 刪除, F2: 編輯)
+            }
+        };
+
+        // 啟動心智圖
+        jm = new jsMind(options);
+        jm.show(mindMapData);
+
+        // 3. 功能函數：新增子節點
+        function addNode() {
+            const selectedNode = jm.get_selected_node();
+            if (!selectedNode) {
+                alert('請先點擊選擇一個節點！');
+                return;
+            }
+            const nodeId = jsMind.util.uuid.newid(); // 生成唯一 ID
+            const topic = '新節點';
+            jm.add_node(selectedNode, nodeId, topic);
+        }
+
+        // 4. 功能函數：新增同層 (兄弟) 節點
+        function addBrotherNode() {
+            const selectedNode = jm.get_selected_node();
+            if (!selectedNode) {
+                alert('請先點擊選擇一個節點！');
+                return;
+            }
+            if (selectedNode.isroot) {
+                alert('中心主題無法新增同層節點，請使用「新增子節點」。');
+                return;
+            }
+            const nodeId = jsMind.util.uuid.newid();
+            const topic = '新同層節點';
+            // 將新節點加在被選取節點的父節點之下
+            jm.add_node(selectedNode.parent, nodeId, topic);
+        }
+
+        // 5. 功能函數：刪除節點
+        function removeNode() {
+            const selectedNode = jm.get_selected_node();
+            if (!selectedNode) {
+                alert('請先點擊選擇要刪除的節點！');
+                return;
+            }
+            if (selectedNode.isroot) {
+                alert('中心主題無法刪除！');
+                return;
+            }
+            jm.remove_node(selectedNode);
+        }
+
+        // 6. 功能函數：取得當前心智圖的 JSON 資料 (可用於儲存到資料庫)
+        function getMapData() {
+            const data = jm.get_data();
+            console.log("目前的 JSON 資料：", data);
+            alert('資料已輸出至瀏覽器 Console，請按 F12 查看。');
+        }
+    </script>
+</body>
+</html>
